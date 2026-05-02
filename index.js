@@ -13,54 +13,59 @@ const {
   Events,
 } = require("discord.js");
 
-// ===== CLIENT =====
-const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
-});
-
-// ===== CONFIG =====
+// ===== CONFIG (FROM RAILWAY VARIABLES) =====
 const TOKEN = process.env.TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
 const GUILD_ID = process.env.GUILD_ID;
 
-// ===== COMMANDS (YOUR FULL SET RESTORED) =====
+// ===== SAFETY CHECK (PREVENT CRASH) =====
+if (!TOKEN) throw new Error("❌ TOKEN is missing in Railway Variables");
+if (!CLIENT_ID) throw new Error("❌ CLIENT_ID is missing in Railway Variables");
+if (!GUILD_ID) throw new Error("❌ GUILD_ID is missing in Railway Variables");
+
+// ===== CREATE CLIENT =====
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds],
+});
+
+// ===== COMMANDS =====
 const commands = [
   new SlashCommandBuilder().setName("ping").setDescription("Check latency 🏓"),
 
   new SlashCommandBuilder()
     .setName("number")
-    .setDescription("Pick a random number")
-    .addIntegerOption((opt) =>
+    .setDescription("Random number")
+    .addIntegerOption(opt =>
       opt.setName("max").setDescription("Max number").setRequired(true)
     ),
 
   new SlashCommandBuilder()
     .setName("rate")
     .setDescription("Rate something")
-    .addStringOption((opt) =>
-      opt.setName("text").setDescription("What to rate").setRequired(true)
+    .addStringOption(opt =>
+      opt.setName("text").setDescription("Thing to rate").setRequired(true)
     ),
 
   new SlashCommandBuilder()
     .setName("8ball")
     .setDescription("Ask a question")
-    .addStringOption((opt) =>
+    .addStringOption(opt =>
       opt.setName("question").setDescription("Your question").setRequired(true)
     ),
 
-  new SlashCommandBuilder().setName("dice").setDescription("Roll a dice 🎲"),
+  new SlashCommandBuilder().setName("dice").setDescription("Roll dice 🎲"),
 
   new SlashCommandBuilder().setName("joke").setDescription("Random joke 😂"),
 
   new SlashCommandBuilder().setName("yap").setDescription("Random yap 💀"),
-].map((c) => c.toJSON());
+].map(cmd => cmd.toJSON());
 
 // ===== REGISTER COMMANDS =====
 const rest = new REST({ version: "10" }).setToken(TOKEN);
 
 (async () => {
   try {
-    console.log("Registering commands...");
+    console.log("🔄 Registering commands...");
 
     await rest.put(
       Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
@@ -90,9 +95,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   // number
   if (interaction.commandName === "number") {
     const max = interaction.options.getInteger("max");
-    return interaction.reply(
-      `🔢 Number: **${Math.floor(Math.random() * max) + 1}**`
-    );
+    return interaction.reply(`🔢 ${Math.floor(Math.random() * max) + 1}`);
   }
 
   // rate
@@ -112,7 +115,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
   // 8ball
   if (interaction.commandName === "8ball") {
-    const answers = ["Yes", "No", "Maybe", "Definitely"];
+    const answers = ["Yes 👍", "No ❌", "Maybe 🤔", "Definitely 😎"];
     return interaction.reply(
       answers[Math.floor(Math.random() * answers.length)]
     );
