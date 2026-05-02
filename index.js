@@ -1,221 +1,183 @@
+require("dotenv").config();
+
 const {
   Client,
   GatewayIntentBits,
   REST,
   Routes,
+  SlashCommandBuilder,
   EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
-  ButtonStyle
-} = require('discord.js');
+  ButtonStyle,
+  Events,
+} = require("discord.js");
 
-// ===== CONFIG =====
-require("dotenv").config();
-client.login(process.env.TOKEN);
-const CHANNEL_ID = "1500076862947332106";
-
+// ===== CLIENT =====
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds]
+  intents: [GatewayIntentBits.Guilds],
 });
 
-// ===== READY =====
-client.once('ready', async () => {
-  console.log(`✅ Logged in as ${client.user.tag}`);
+// ===== CONFIG =====
+const TOKEN = process.env.TOKEN;
+const CLIENT_ID = process.env.CLIENT_ID;
+const GUILD_ID = process.env.GUILD_ID;
 
-  const commands = [
-    { name: 'ping', description: 'Check latency 🏓' },
-    {
-      name: 'number',
-      description: 'Pick a random number',
-      options: [
-        { name: 'max', type: 4, description: 'Max number', required: true }
-      ]
-    },
-    {
-      name: 'rate',
-      description: 'Rate something',
-      options: [
-        { name: 'text', type: 3, description: 'What to rate', required: true }
-      ]
-    },
-    {
-      name: '8ball',
-      description: 'Ask a question',
-      options: [
-        { name: 'question', type: 3, description: 'Your question', required: true }
-      ]
-    },
-    { name: 'dice', description: 'Roll a dice 🎲' },
-    { name: 'joke', description: 'Random joke 😂' },
-    { name: 'yap', description: 'Random yap 💀' }
-  ];
+// ===== COMMANDS (YOUR FULL SET RESTORED) =====
+const commands = [
+  new SlashCommandBuilder().setName("ping").setDescription("Check latency 🏓"),
 
-  const rest = new REST({ version: '10' }).setToken(TOKEN);
+  new SlashCommandBuilder()
+    .setName("number")
+    .setDescription("Pick a random number")
+    .addIntegerOption((opt) =>
+      opt.setName("max").setDescription("Max number").setRequired(true)
+    ),
 
-  await rest.put(
-    Routes.applicationCommands(CLIENT_ID),
-    { body: commands }
-  );
+  new SlashCommandBuilder()
+    .setName("rate")
+    .setDescription("Rate something")
+    .addStringOption((opt) =>
+      opt.setName("text").setDescription("What to rate").setRequired(true)
+    ),
 
-  console.log("✅ Commands registered!");
+  new SlashCommandBuilder()
+    .setName("8ball")
+    .setDescription("Ask a question")
+    .addStringOption((opt) =>
+      opt.setName("question").setDescription("Your question").setRequired(true)
+    ),
 
-  // ===== BOT STATUS =====
+  new SlashCommandBuilder().setName("dice").setDescription("Roll a dice 🎲"),
+
+  new SlashCommandBuilder().setName("joke").setDescription("Random joke 😂"),
+
+  new SlashCommandBuilder().setName("yap").setDescription("Random yap 💀"),
+].map((c) => c.toJSON());
+
+// ===== REGISTER COMMANDS =====
+const rest = new REST({ version: "10" }).setToken(TOKEN);
+
+(async () => {
   try {
-    const channel = await client.channels.fetch(CHANNEL_ID);
+    console.log("Registering commands...");
 
-    const embed = new EmbedBuilder()
-      .setTitle("🤖 Bot Status")
-      .setDescription("✅ Bot Is Online And Running Fine!")
-      .setColor(0x00ffcc)
-      .setTimestamp();
+    await rest.put(
+      Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+      { body: commands }
+    );
 
-    await channel.send({ embeds: [embed] });
-  } catch {}
+    console.log("✅ Commands registered!");
+  } catch (err) {
+    console.error("❌ Command error:", err);
+  }
+})();
+
+// ===== READY =====
+client.once(Events.ClientReady, () => {
+  console.log(`✅ Logged in as ${client.user.tag}`);
 });
 
 // ===== INTERACTIONS =====
-client.on('interactionCreate', async interaction => {
+client.on(Events.InteractionCreate, async (interaction) => {
+  if (!interaction.isChatInputCommand()) return;
 
-  // ===== SLASH COMMANDS =====
-  if (interaction.isChatInputCommand()) {
+  // ping
+  if (interaction.commandName === "ping") {
+    return interaction.reply(`🏓 Pong! ${client.ws.ping}ms`);
+  }
 
-    // 🏓 PING
-    if (interaction.commandName === 'ping') {
-      return interaction.reply(`🏓 Pong! ${interaction.client.ws.ping}ms`);
-    }
+  // number
+  if (interaction.commandName === "number") {
+    const max = interaction.options.getInteger("max");
+    return interaction.reply(
+      `🔢 Number: **${Math.floor(Math.random() * max) + 1}**`
+    );
+  }
 
-    // 🔢 NUMBER
-    if (interaction.commandName === 'number') {
-      const max = interaction.options.getInteger('max');
-      const num = Math.floor(Math.random() * max) + 1;
-      return interaction.reply(`🔢 Number: **${num}**`);
-    }
+  // rate
+  if (interaction.commandName === "rate") {
+    const text = interaction.options.getString("text");
+    const rating = Math.floor(Math.random() * 101);
 
-    // ⭐ RATE
-    if (interaction.commandName === 'rate') {
-      const text = interaction.options.getString('text');
-      const rating = Math.floor(Math.random() * 101);
+    const embed = new EmbedBuilder()
+      .setTitle("⭐ Rating")
+      .addFields(
+        { name: "Item", value: text },
+        { name: "Score", value: `${rating}/100` }
+      );
 
-      const embed = new EmbedBuilder()
-        .setTitle("⭐ Rating")
-        .addFields(
-          { name: "📌 Item", value: text },
-          { name: "📊 Score", value: `${rating}/100` }
-        )
-        .setColor(0xffcc00);
+    return interaction.reply({ embeds: [embed] });
+  }
 
-      return interaction.reply({ embeds: [embed] });
-    }
+  // 8ball
+  if (interaction.commandName === "8ball") {
+    const answers = ["Yes", "No", "Maybe", "Definitely"];
+    return interaction.reply(
+      answers[Math.floor(Math.random() * answers.length)]
+    );
+  }
 
-    // 🎱 8BALL
-    if (interaction.commandName === '8ball') {
-      const question = interaction.options.getString('question');
+  // dice
+  if (interaction.commandName === "dice") {
+    return interaction.reply(`🎲 ${Math.floor(Math.random() * 6) + 1}`);
+  }
 
-      const answers = ["Yes 👍","No ❌","Maybe 🤔","Definitely 😎"];
-      const answer = answers[Math.floor(Math.random()*answers.length)];
+  // joke
+  if (interaction.commandName === "joke") {
+    const jokes = ["Why? 😂", "Because JS said so 💀"];
+    return interaction.reply(jokes[Math.floor(Math.random() * jokes.length)]);
+  }
 
-      const embed = new EmbedBuilder()
-        .setTitle("🎱 Magic 8-Ball")
-        .addFields(
-          { name: "❓ Question", value: question },
-          { name: "💬 Answer", value: answer }
-        );
+  // yap
+  if (interaction.commandName === "yap") {
+    const yaps = [
+      "NotQuitax is the biggest drama maker 💀",
+      "Certified yap machine 🗣️",
+      "Bro won’t stop talking 😭",
+    ];
 
-      return interaction.reply({ embeds: [embed] });
-    }
+    const text = yaps[Math.floor(Math.random() * yaps.length)];
 
-    // 🎲 DICE
-    if (interaction.commandName === 'dice') {
-      return interaction.reply(`🎲 ${Math.floor(Math.random()*6)+1}`);
-    }
+    const embed = new EmbedBuilder()
+      .setTitle("💀 Yap Machine")
+      .setDescription(text);
 
-    // 😂 JOKE
-    if (interaction.commandName === 'joke') {
-      const jokes = [
-        "Why did the computer sleep? Too many tabs 😂",
-        "Debugging is detective work 🎬"
-      ];
-      return interaction.reply(jokes[Math.floor(Math.random()*jokes.length)]);
-    }
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("yap_again")
+        .setLabel("Yap Again 🔁")
+        .setStyle(ButtonStyle.Primary)
+    );
 
-    // 💀 YAP
-    if (interaction.commandName === 'yap') {
+    return interaction.reply({ embeds: [embed], components: [row] });
+  }
 
+  // button
+  if (interaction.isButton()) {
+    if (interaction.customId === "yap_again") {
       const yaps = [
-        "NotQuitax Is The Biggest Drama Maker Of All Time 💀",
-        "NotQuitax Is The Biggest Yapper Of All Time 🗣️",
-        "Bro is yapping non-stop 😭",
-        "Certified professional yapper detected 🚨",
-        "Yap level: MAXIMUM 📈"
+        "NotQuitax is the biggest drama maker 💀",
+        "Certified yap machine 🗣️",
+        "Bro won’t stop talking 😭",
       ];
 
-      const random = yaps[Math.floor(Math.random() * yaps.length)];
+      const text = yaps[Math.floor(Math.random() * yaps.length)];
 
       const embed = new EmbedBuilder()
         .setTitle("💀 Yap Machine")
-        .setDescription(random)
-        .setColor(0xff4444);
+        .setDescription(text);
 
       const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setCustomId("yap_again")
           .setLabel("Yap Again 🔁")
-          .setStyle(ButtonStyle.Danger)
+          .setStyle(ButtonStyle.Primary)
       );
 
       return interaction.reply({ embeds: [embed], components: [row] });
     }
   }
-
-  // ===== BUTTON HANDLER =====
-  if (interaction.isButton()) {
-
-    if (interaction.customId === "yap_again") {
-
-      const yaps = [
-        "NotQuitax Is The Biggest Drama Maker Of All Time 💀",
-        "NotQuitax Is The Biggest Yapper Of All Time 🗣️",
-        "Bro is yapping non-stop 😭",
-        "Certified professional yapper detected 🚨",
-        "Yap level: MAXIMUM 📈"
-      ];
-
-      const random = yaps[Math.floor(Math.random() * yaps.length)];
-
-      const embed = new EmbedBuilder()
-        .setTitle("💀 Yap Machine")
-        .setDescription(random)
-        .setColor(0xff4444);
-
-      return interaction.reply({
-        embeds: [embed],
-        components: [
-          new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-              .setCustomId("yap_again")
-              .setLabel("Yap Again 🔁")
-              .setStyle(ButtonStyle.Danger)
-          )
-        ]
-      });
-    }
-  }
-});
-
-// ===== SHUTDOWN =====
-process.on('SIGINT', async () => {
-  try {
-    const channel = await client.channels.fetch(CHANNEL_ID);
-
-    const embed = new EmbedBuilder()
-      .setTitle("🤖 Bot Status")
-      .setDescription("⚠️ Bot Is Closing Down...")
-      .setColor(0xff0000);
-
-    await channel.send({ embeds: [embed] });
-  } catch {}
-
-  process.exit();
 });
 
 // ===== LOGIN =====
